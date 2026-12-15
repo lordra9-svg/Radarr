@@ -29,6 +29,7 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         [TestCase(@"{""password"":{""rawValue"":""mySecret"",""attemptedValue"":""mySecret"",""errors"":[],""validationState"":""valid"",""isContainerNode"":false},""username"":{""rawValue"":""mySecret"",""attemptedValue"":""mySecret"",""errors"":[],""validationState"":""valid"",""isContainerNode"":false}}")]
         [TestCase("{\n  \"password\": {\n    \"rawValue\": \"mySecret\",\n    \"attemptedValue\": \"mySecret\",\n    \"errors\": []\n  }\n}")]
         [TestCase(@"{""Password"":{""rawValue"":""mySecret\""x"",""attemptedValue"":""mySecret\""x""}}")]
+        [TestCase(@"{""password"":{""rawValue"":[""mySecret"",""mySecret""],""attemptedValue"":[""mySecret"",""mySecret""],""errors"":[]}}")]
 
         // NzbGet
         [TestCase(@"{ ""Name"" : ""ControlUsername"", ""Value"" : ""mySecret"" }, { ""Name"" : ""ControlPassword"", ""Value"" : ""mySecret"" }, ")]
@@ -128,6 +129,18 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             cleansedMessage.Should().Contain("shouldkeep1");
             cleansedMessage.Should().Contain("shouldkeep2");
             cleansedMessage.Should().Contain("shouldkeep3");
+        }
+
+        [Test]
+        public void should_clean_array_model_state_values()
+        {
+            var message = @"{""password"":{""rawValue"":[""firstSecret"",""secondSecret""],""attemptedValue"":[""firstSecret"",""secondSecret""],""errors"":[]}}";
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            cleansedMessage.Should().NotContain("firstSecret");
+            cleansedMessage.Should().NotContain("secondSecret");
+            cleansedMessage.Should().Contain("(removed)");
         }
 
         [TestCase(@"Some message (from 32.2.3.5 user agent)")]

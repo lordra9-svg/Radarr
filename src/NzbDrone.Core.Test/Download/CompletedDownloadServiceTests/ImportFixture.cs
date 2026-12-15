@@ -216,7 +216,10 @@ namespace NzbDrone.Core.Test.Download
                 .Setup(v => v.ProcessPath(It.IsAny<string>(), It.IsAny<ImportMode>(), It.IsAny<Movie>(), It.IsAny<DownloadClientItem>()))
                 .Throws(new System.IO.IOException("Disk is unavailable"));
 
+            InitLogging();
             Subject.Import(_trackedDownload);
+
+            ExceptionVerification.ExpectedWarns(1);
 
             _trackedDownload.State.Should().NotBe(TrackedDownloadState.Importing);
             _trackedDownload.State.Should().Be(TrackedDownloadState.ImportBlocked);

@@ -137,7 +137,7 @@ namespace Radarr.Api.V3.Config
         {
             var user = _userService.FindUser();
 
-            if (user != null && user.Password == resource.Password)
+            if (user != null && resource.Password == PrivateValue && string.IsNullOrWhiteSpace(resource.PasswordConfirmation))
             {
                 return true;
             }
@@ -165,7 +165,7 @@ namespace Radarr.Api.V3.Config
 
             resource.Id = 1;
             resource.Username = user?.Username ?? string.Empty;
-            resource.Password = user?.Password ?? string.Empty;
+            resource.Password = !string.IsNullOrWhiteSpace(user?.Password) ? PrivateValue : string.Empty;
             resource.PasswordConfirmation = string.Empty;
 
             // Prevent the OIDC client secret from being exposed
@@ -196,9 +196,16 @@ namespace Radarr.Api.V3.Config
             _configFileProvider.SaveConfigDictionary(dictionary);
             _configService.SaveConfigDictionary(dictionary);
 
-            if (resource.Username.IsNotNullOrWhiteSpace() && resource.Password.IsNotNullOrWhiteSpace())
+            if (resource.Username.IsNotNullOrWhiteSpace())
             {
-                _userService.Upsert(resource.Username, resource.Password);
+                if (resource.Password == PrivateValue || string.IsNullOrWhiteSpace(resource.Password))
+                {
+                    _userService.UpdateUsername(resource.Username);
+                }
+                else
+                {
+                    _userService.Upsert(resource.Username, resource.Password);
+                }
             }
 
             return Accepted(resource.Id);

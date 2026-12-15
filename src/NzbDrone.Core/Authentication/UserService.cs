@@ -16,6 +16,7 @@ namespace NzbDrone.Core.Authentication
         User Add(string username, string password);
         User Update(User user);
         User Upsert(string username, string password);
+        User UpdateUsername(string username);
         User FindUser();
         User FindUser(string username, string password);
         User FindUser(Guid identifier);
@@ -77,6 +78,20 @@ namespace NzbDrone.Core.Authentication
             return Update(user);
         }
 
+        public User UpdateUsername(string username)
+        {
+            var user = FindUser();
+
+            if (user == null)
+            {
+                return null;
+            }
+
+            user.Username = username.ToLowerInvariant();
+
+            return Update(user);
+        }
+
         public User FindUser()
         {
             return _repo.SingleOrDefault();
@@ -101,9 +116,7 @@ namespace NzbDrone.Core.Authentication
                 // If password matches stored SHA256 hash, update to salted hash and verify.
                 if (user.Password == password.SHA256Hash())
                 {
-                    SetUserHashedPassword(user, password);
-
-                    return Update(user);
+                    return RehashIfUnchanged(user, password);
                 }
 
                 return null;
@@ -113,7 +126,7 @@ namespace NzbDrone.Core.Authentication
             {
                 if (user.Iterations < ITERATIONS)
                 {
-                    return Update(SetUserHashedPassword(user, password));
+                    return RehashIfUnchanged(user, password);
                 }
 
                 return user;
@@ -125,6 +138,22 @@ namespace NzbDrone.Core.Authentication
         public User FindUser(Guid identifier)
         {
             return _repo.FindUser(identifier);
+        }
+
+        private User RehashIfUnchanged(User user, string password)
+        {
+            var expectedPassword = user.Password;
+            var expectedSalt = user.Salt;
+            var expectedIterations = user.Iterations;
+
+            SetUserHashedPassword(user, password);
+
+            if (_repo.UpdateIfUnchanged(user, expectedPassword, expectedSalt, expectedIterations))
+            {
+                return user;
+            }
+
+            return _repo.FindUser(user.Username) ?? user;
         }
 
         private User SetUserHashedPassword(User user, string password)

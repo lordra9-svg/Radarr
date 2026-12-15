@@ -531,12 +531,7 @@ namespace NzbDrone.Core.MetadataSource.SkyHook
                 if (yearTerm.IsNotNullOrWhiteSpace())
                 {
                     var cleanTitle = parserResult.PrimaryMovieTitle.CleanMovieTitle();
-                    var exactMatch = resources.FirstOrDefault(r => r.Year == parserResult.Year && r.Title.CleanMovieTitle() == cleanTitle);
-
-                    if (exactMatch != null)
-                    {
-                        resources = resources.OrderByDescending(r => r == exactMatch).ToList();
-                    }
+                    resources = OrderExactMatchFirst(resources, cleanTitle, parserResult.Year);
                 }
 
                 return resources.SelectList(MapSearchResult);
@@ -556,6 +551,18 @@ namespace NzbDrone.Core.MetadataSource.SkyHook
                 _logger.Warn(ex);
                 throw new SkyHookException("Search for '{0}' failed. Invalid response received from RadarrAPI. {1}", ex, title, ex.Message);
             }
+        }
+
+        internal static List<MovieResource> OrderExactMatchFirst(List<MovieResource> resources, string cleanTitle, int year)
+        {
+            var exactMatch = resources.FirstOrDefault(r => r.Year == year && r.Title.CleanMovieTitle() == cleanTitle);
+
+            if (exactMatch == null)
+            {
+                return resources;
+            }
+
+            return resources.OrderByDescending(r => r == exactMatch).ToList();
         }
 
         private Movie MapSearchResult(MovieResource result)
