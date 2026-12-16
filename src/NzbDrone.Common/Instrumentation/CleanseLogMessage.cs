@@ -11,6 +11,9 @@ namespace NzbDrone.Common.Instrumentation
     {
         private static readonly Regex[] CleansingRules =
         {
+            // Model state of invalid requests (rawValue/attemptedValue of e.g. the login form), including arrays
+            new(@"""[^""]*(username|password|api_?key|token|secret)""\s*:\s*\{(?:\s*""(rawValue|attemptedValue)""\s*:\s*(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|\[(?>\s*)(?:(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false)(?:(?>\s*),(?>\s*)(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false))*(?>\s*))?\s*\])\s*,?)+", RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)),
+
             // Url
             new(@"(?<=\?|&|: |\\u0026)(apikey|(?:access[-_]?)?token|passkey|auth|authkey|user|uid|api|[a-z_]*apikey|account|passwd)=(?<secret>[^&=]+?)(?=[ ""&=]|\\u0026|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
             new(@"(?<=\?|&)[^=]*?(username|password)=(?<secret>[^&=]+?)(?= |&|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
@@ -31,9 +34,6 @@ namespace NzbDrone.Common.Instrumentation
 
             // Email
             new(@"\b(?<secret>[a-z0-9._%+-]+)@[a-z0-9.-]+\.[a-z]{2,}\b", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-
-            // Model state of invalid requests (rawValue/attemptedValue of e.g. the login form), including arrays
-            new(@"""[^""]*(username|password|api_?key|token|secret)""\s*:\s*\{(?:\s*""(rawValue|attemptedValue)""\s*:\s*(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|\[(?>\s*)(?:(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false)(?:(?>\s*),(?>\s*)(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false))*(?>\s*))?\s*\])\s*,?)+", RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)),
 
             // NzbGet
             new(@"""Name""\s*:\s*""[^""]*(username|password)""\s*,\s*""Value""\s*:\s*""(?<secret>[^""]+?)""", RegexOptions.Compiled | RegexOptions.IgnoreCase),

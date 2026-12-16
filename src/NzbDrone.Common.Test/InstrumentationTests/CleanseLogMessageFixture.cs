@@ -163,6 +163,18 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         }
 
         [Test]
+        public void should_clean_model_state_password_before_url_rules()
+        {
+            var message = @"{""password"":{""rawValue"":""prefix?username=second"",""attemptedValue"":""prefix?username=second"",""errors"":[]},""rememberMe"":{""rawValue"":""bad"",""attemptedValue"":""bad""}}";
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            cleansedMessage.Should().NotContain("prefix");
+            cleansedMessage.Should().NotContain("second");
+            cleansedMessage.Should().Contain("(removed)");
+        }
+
+        [Test]
         public void should_clean_unclosed_model_state_array_without_stalling()
         {
             var message = @"{""password"":{""rawValue"":[" + new string(' ', 50000);

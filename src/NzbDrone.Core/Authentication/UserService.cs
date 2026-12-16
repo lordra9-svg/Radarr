@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Cryptography.KeyDerivation;
-using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
@@ -17,7 +16,6 @@ namespace NzbDrone.Core.Authentication
         User Add(string username, string password);
         User Update(User user);
         User Upsert(string username, string password);
-        User UpdateUsername(string username);
         User FindUser();
         User FindUser(string username, string password);
         User FindUser(Guid identifier);
@@ -25,7 +23,7 @@ namespace NzbDrone.Core.Authentication
 
     public class UserService : IUserService, IHandle<ApplicationStartedEvent>
     {
-        private const int ITERATIONS = 220000;
+        private const int ITERATIONS = 10000;
         private const int SALT_SIZE = 128 / 8;
         private const int NUMBER_OF_BYTES = 256 / 8;
 
@@ -33,15 +31,13 @@ namespace NzbDrone.Core.Authentication
         private readonly IAppFolderInfo _appFolderInfo;
         private readonly IDiskProvider _diskProvider;
         private readonly IConfigFileProvider _configFileProvider;
-        private readonly Logger _logger;
 
-        public UserService(IUserRepository repo, IAppFolderInfo appFolderInfo, IDiskProvider diskProvider, IConfigFileProvider configFileProvider, Logger logger)
+        public UserService(IUserRepository repo, IAppFolderInfo appFolderInfo, IDiskProvider diskProvider, IConfigFileProvider configFileProvider)
         {
             _repo = repo;
             _appFolderInfo = appFolderInfo;
             _diskProvider = diskProvider;
             _configFileProvider = configFileProvider;
-            _logger = logger;
         }
 
         public User Add(string username, string password)
@@ -81,27 +77,6 @@ namespace NzbDrone.Core.Authentication
             return Update(user);
         }
 
-        public User UpdateUsername(string username)
-        {
-            var user = FindUser();
-
-            if (user == null)
-            {
-                return null;
-            }
-
-            var normalizedUsername = username.ToLowerInvariant();
-
-            if (!_repo.UpdateUsername(user.Id, normalizedUsername))
-            {
-                return _repo.FindUser(user.Username) ?? user;
-            }
-
-            user.Username = normalizedUsername;
-
-            return user;
-        }
-
         public User FindUser()
         {
             return _repo.SingleOrDefault();
@@ -126,7 +101,9 @@ namespace NzbDrone.Core.Authentication
                 // If password matches stored SHA256 hash, update to salted hash and verify.
                 if (user.Password == password.SHA256Hash())
                 {
-                    return RehashIfUnchanged(user, password);
+                    SetUserHashedPassword(user, password);
+
+                    return Update(user);
                 }
 
                 return null;
@@ -134,11 +111,6 @@ namespace NzbDrone.Core.Authentication
 
             if (VerifyHashedPassword(user, password))
             {
-                if (user.Iterations < ITERATIONS)
-                {
-                    return RehashIfUnchanged(user, password);
-                }
-
                 return user;
             }
 
@@ -148,30 +120,6 @@ namespace NzbDrone.Core.Authentication
         public User FindUser(Guid identifier)
         {
             return _repo.FindUser(identifier);
-        }
-
-        private User RehashIfUnchanged(User user, string password)
-        {
-            var expectedPassword = user.Password;
-            var expectedSalt = user.Salt;
-            var expectedIterations = user.Iterations;
-
-            SetUserHashedPassword(user, password);
-
-            try
-            {
-                if (_repo.UpdateIfUnchanged(user, expectedPassword, expectedSalt, expectedIterations))
-                {
-                    return user;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn(ex, "Unable to upgrade password hash for user {0}; signing in with existing credentials", user.Username);
-                return user;
-            }
-
-            return _repo.FindUser(user.Username) ?? user;
         }
 
         private User SetUserHashedPassword(User user, string password)

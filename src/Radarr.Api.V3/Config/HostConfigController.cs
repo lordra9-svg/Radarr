@@ -137,11 +137,9 @@ namespace Radarr.Api.V3.Config
         {
             var user = _userService.FindUser();
 
-            if (resource.Password == PrivateValue)
+            if (user != null && user.Password == resource.Password)
             {
-                return user != null &&
-                       string.IsNullOrWhiteSpace(resource.PasswordConfirmation) &&
-                       string.Equals(user.Username, resource.Username?.Trim(), StringComparison.OrdinalIgnoreCase);
+                return true;
             }
 
             if (resource.Password == resource.PasswordConfirmation)
@@ -167,7 +165,7 @@ namespace Radarr.Api.V3.Config
 
             resource.Id = 1;
             resource.Username = user?.Username ?? string.Empty;
-            resource.Password = !string.IsNullOrWhiteSpace(user?.Password) ? PrivateValue : string.Empty;
+            resource.Password = user?.Password ?? string.Empty;
             resource.PasswordConfirmation = string.Empty;
 
             // Prevent the OIDC client secret from being exposed
@@ -198,20 +196,9 @@ namespace Radarr.Api.V3.Config
             _configFileProvider.SaveConfigDictionary(dictionary);
             _configService.SaveConfigDictionary(dictionary);
 
-            if (resource.Username.IsNotNullOrWhiteSpace())
+            if (resource.Username.IsNotNullOrWhiteSpace() && resource.Password.IsNotNullOrWhiteSpace())
             {
-                if (resource.Password == PrivateValue && string.IsNullOrWhiteSpace(resource.PasswordConfirmation))
-                {
-                    _userService.UpdateUsername(resource.Username);
-                }
-                else if (resource.Password.IsNotNullOrWhiteSpace())
-                {
-                    _userService.Upsert(resource.Username, resource.Password);
-                }
-                else
-                {
-                    _userService.UpdateUsername(resource.Username);
-                }
+                _userService.Upsert(resource.Username, resource.Password);
             }
 
             return Accepted(resource.Id);
