@@ -104,11 +104,6 @@ namespace NzbDrone.Core.HealthCheck
 
                 foreach (var result in results)
                 {
-                    if (result.Inconclusive)
-                    {
-                        continue;
-                    }
-
                     if (result.Type == HealthCheckResult.Ok)
                     {
                         var previous = _healthCheckResults.Find(result.Source.Name);

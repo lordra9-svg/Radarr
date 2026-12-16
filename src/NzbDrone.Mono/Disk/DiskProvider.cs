@@ -27,11 +27,11 @@ namespace NzbDrone.Mono.Disk
             _logger = logger;
         }
 
-        protected override IMount GetMountInternal(string path, Lazy<List<IMount>> allMounts)
+        public override IMount GetMount(string path)
         {
             path = _symLinkResolver.GetCompleteRealPath(path);
 
-            return base.GetMountInternal(path, allMounts);
+            return base.GetMount(path);
         }
 
         public override long? GetAvailableSpace(string path)
@@ -162,16 +162,13 @@ namespace NzbDrone.Mono.Disk
             }
         }
 
-        protected override List<IMount> GetAllMounts(out bool isComplete)
+        protected override List<IMount> GetAllMounts()
         {
             var mounts = new List<IMount>();
-            isComplete = false;
 
             try
             {
-                var procMounts = _procMountProvider.GetMounts();
-                mounts.AddRange(procMounts);
-                isComplete = procMounts.Any();
+                mounts.AddRange(_procMountProvider.GetMounts());
             }
             catch (Exception e)
             {

@@ -7,7 +7,6 @@ using NzbDrone.Common.Cache;
 using NzbDrone.Common.Messaging;
 using NzbDrone.Common.TPL;
 using NzbDrone.Core.HealthCheck;
-using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Test.Common;
 
@@ -53,25 +52,6 @@ namespace NzbDrone.Core.Test.HealthCheck
 
             _healthCheck.Executed.Should().BeTrue();
         }
-
-        [Test]
-        public void should_preserve_previous_result_when_check_is_inconclusive()
-        {
-            _healthCheck.Result = new Core.HealthCheck.HealthCheck(typeof(FakeHealthCheck), HealthCheckResult.Error, HealthCheckReason.MountMovies, "failed");
-            Subject.Execute(new CheckHealthCommand { Trigger = CommandTrigger.Manual });
-
-            Subject.Results().Should().ContainSingle().Which.Type.Should().Be(HealthCheckResult.Error);
-
-            _healthCheck.Result = new Core.HealthCheck.HealthCheck(typeof(FakeHealthCheck)) { Inconclusive = true };
-            Subject.Execute(new CheckHealthCommand { Trigger = CommandTrigger.Manual });
-
-            Subject.Results().Should().ContainSingle().Which.Type.Should().Be(HealthCheckResult.Error);
-
-            _healthCheck.Result = new Core.HealthCheck.HealthCheck(typeof(FakeHealthCheck));
-            Subject.Execute(new CheckHealthCommand { Trigger = CommandTrigger.Manual });
-
-            Subject.Results().Should().BeEmpty();
-        }
     }
 
     public class FakeEvent : IEvent
@@ -93,13 +73,12 @@ namespace NzbDrone.Core.Test.HealthCheck
 
         public bool Executed { get; set; }
         public bool Checked { get; set; }
-        public Core.HealthCheck.HealthCheck Result { get; set; }
 
         public Core.HealthCheck.HealthCheck Check()
         {
             Executed = true;
 
-            return Result ?? new Core.HealthCheck.HealthCheck(GetType());
+            return new Core.HealthCheck.HealthCheck(GetType());
         }
 
         public bool ShouldCheckOnEvent(FakeEvent message)

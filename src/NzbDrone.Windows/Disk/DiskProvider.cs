@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -27,11 +26,11 @@ namespace NzbDrone.Windows.Disk
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CreateHardLink(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);
 
-        protected override IMount GetMountInternal(string path, Lazy<List<IMount>> allMounts)
+        public override IMount GetMount(string path)
         {
             var reparsePoint = GetReparsePoint(path);
 
-            return reparsePoint ?? base.GetMountInternal(path, allMounts);
+            return reparsePoint ?? base.GetMount(path);
         }
 
         public override string GetPathRoot(string path)

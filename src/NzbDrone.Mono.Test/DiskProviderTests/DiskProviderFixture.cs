@@ -138,7 +138,7 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
             File.ReadAllText(destination).Should().Be("Some content");
         }
 
-        private void GivenMounts(params string[] rootDirs)
+        private void GivenSpecialMount(string rootDir)
         {
             Mocker.GetMock<ISymbolicLinkResolver>()
                 .Setup(v => v.GetCompleteRealPath(It.IsAny<string>()))
@@ -146,14 +146,17 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
 
             Mocker.GetMock<IProcMountProvider>()
                 .Setup(v => v.GetMounts())
-                .Returns(rootDirs.Select(r => (IMount)new ProcMount(DriveType.Fixed, r, r, "myfs", new MountOptions(new Dictionary<string, string>()))).ToList());
+                .Returns(new List<IMount>
+                {
+                    new ProcMount(DriveType.Fixed, rootDir, rootDir, "myfs", new MountOptions(new Dictionary<string, string>()))
+                });
         }
 
         [TestCase("/snap/blaat")]
         [TestCase("/var/lib/docker/zfs-storage-mount")]
         public void should_ignore_special_mounts(string rootDir)
         {
-            GivenMounts(rootDir);
+            GivenSpecialMount(rootDir);
 
             var mounts = Subject.GetMounts();
 
@@ -164,80 +167,12 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
         [TestCase("/var/lib/docker/zfs-storage-mount")]
         public void should_return_special_mount_when_queried(string rootDir)
         {
-            GivenMounts(rootDir);
+            GivenSpecialMount(rootDir);
 
             var mount = Subject.GetMount(Path.Combine(rootDir, "dir/somefile.mkv"));
 
             mount.Should().NotBeNull();
             mount.RootDirectory.Should().Be(rootDir);
-        }
-
-        [Test]
-        public void should_mark_mount_lookup_incomplete_when_proc_mounts_are_unavailable()
-        {
-            Mocker.GetMock<IProcMountProvider>()
-                .Setup(v => v.GetMounts())
-                .Returns(new List<IMount>());
-
-            var result = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)" });
-
-            result.IsComplete.Should().BeFalse();
-        }
-
-        [Test]
-        public void should_get_mounts_once_for_all_paths()
-        {
-            GivenMounts("/mnt/movies1", "/mnt/movies2");
-
-            var mounts = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)", "/mnt/movies2/Movie (2025)", "/mnt/movies1/Other Movie (2025)" });
-
-            mounts.Mounts.Keys.Should().Equal("/mnt/movies1/Movie (2025)", "/mnt/movies2/Movie (2025)", "/mnt/movies1/Other Movie (2025)");
-            mounts.Mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
-            mounts.Mounts["/mnt/movies2/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
-            mounts.Mounts["/mnt/movies1/Other Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
-            mounts.IsComplete.Should().BeTrue();
-
-            Mocker.GetMock<IProcMountProvider>()
-                .Verify(v => v.GetMounts(), Times.Once());
-        }
-
-        [Test]
-        public void should_not_get_mounts_when_there_are_no_paths()
-        {
-            GivenMounts("/mnt/movies1");
-
-            Subject.GetMountsForPaths(new HashSet<string>()).Mounts.Should().BeEmpty();
-
-            Mocker.GetMock<IProcMountProvider>()
-                .Verify(v => v.GetMounts(), Times.Never());
-        }
-
-        [Test]
-        public void should_get_mount_of_symbolic_link_target()
-        {
-            GivenMounts("/mnt/movies1", "/mnt/movies2");
-
-            Mocker.GetMock<ISymbolicLinkResolver>()
-                .Setup(v => v.GetCompleteRealPath("/mnt/movies1/Linked Movie (2025)"))
-                .Returns("/mnt/movies2/Linked Movie (2025)");
-
-            var mounts = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)", "/mnt/movies1/Linked Movie (2025)" });
-
-            mounts.Mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
-            mounts.Mounts["/mnt/movies1/Linked Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
-        }
-
-        [TestCase("/snap/blaat")]
-        [TestCase("/var/lib/docker/zfs-storage-mount")]
-        public void should_return_special_mount_for_paths(string rootDir)
-        {
-            GivenMounts(rootDir);
-
-            var path = Path.Combine(rootDir, "dir/somefile.mkv");
-            var mounts = Subject.GetMountsForPaths(new HashSet<string> { path });
-
-            mounts.Mounts[path].Should().NotBeNull();
-            mounts.Mounts[path].RootDirectory.Should().Be(rootDir);
         }
 
         [Test]
