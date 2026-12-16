@@ -199,7 +199,7 @@ namespace NzbDrone.Host
                     var loggerFactory = context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>();
                     var logger = loggerFactory.CreateLogger(context.ActionDescriptor.DisplayName);
 
-                    logger.LogError(STJson.ToJson(context.ModelState));
+                    logger.LogError("Invalid request model state with {Count} entries.", context.ModelState.Count);
 
                     return builtInFactory(context);
                 };

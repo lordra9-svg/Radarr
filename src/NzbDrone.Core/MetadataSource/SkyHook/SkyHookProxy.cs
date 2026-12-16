@@ -524,7 +524,17 @@ namespace NzbDrone.Core.MetadataSource.SkyHook
 
                 var httpResponse = _httpClient.Get<List<MovieResource>>(request);
 
-                return httpResponse.Resource.SelectList(MapSearchResult);
+                var resources = httpResponse.Resource;
+
+                // The search can rank an older movie with the same title first (Halloween (2018) -> Halloween (1978)),
+                // so an exact title and year match goes to the top.
+                if (yearTerm.IsNotNullOrWhiteSpace())
+                {
+                    var cleanTitle = parserResult.PrimaryMovieTitle.CleanMovieTitle();
+                    resources = OrderExactMatchFirst(resources, cleanTitle, parserResult.Year);
+                }
+
+                return resources.SelectList(MapSearchResult);
             }
             catch (HttpException ex)
             {
@@ -541,6 +551,18 @@ namespace NzbDrone.Core.MetadataSource.SkyHook
                 _logger.Warn(ex);
                 throw new SkyHookException("Search for '{0}' failed. Invalid response received from RadarrAPI. {1}", ex, title, ex.Message);
             }
+        }
+
+        internal static List<MovieResource> OrderExactMatchFirst(List<MovieResource> resources, string cleanTitle, int year)
+        {
+            var exactMatch = resources.FirstOrDefault(r => r.Year == year && r.Title.CleanMovieTitle() == cleanTitle);
+
+            if (exactMatch == null)
+            {
+                return resources;
+            }
+
+            return resources.OrderByDescending(r => r == exactMatch).ToList();
         }
 
         private Movie MapSearchResult(MovieResource result)

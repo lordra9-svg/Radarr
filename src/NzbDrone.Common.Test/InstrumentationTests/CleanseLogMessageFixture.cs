@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Instrumentation;
@@ -24,6 +27,12 @@ namespace NzbDrone.Common.Test.InstrumentationTests
 
         // JSON-escaped query string
         [TestCase(@"{""value"":""http://127.0.0.1:9696/1/api?t=caps\u0026apikey=mySecret\u0026extended=1""}")]
+
+        // Model state of invalid requests
+        [TestCase(@"{""password"":{""rawValue"":""mySecret"",""attemptedValue"":""mySecret"",""errors"":[],""validationState"":""valid"",""isContainerNode"":false},""username"":{""rawValue"":""mySecret"",""attemptedValue"":""mySecret"",""errors"":[],""validationState"":""valid"",""isContainerNode"":false}}")]
+        [TestCase("{\n  \"password\": {\n    \"rawValue\": \"mySecret\",\n    \"attemptedValue\": \"mySecret\",\n    \"errors\": []\n  }\n}")]
+        [TestCase(@"{""Password"":{""rawValue"":""mySecret\""x"",""attemptedValue"":""mySecret\""x""}}")]
+        [TestCase(@"{""password"":{""rawValue"":[""mySecret"",""mySecret""],""attemptedValue"":[""mySecret"",""mySecret""],""errors"":[]}}")]
 
         // NzbGet
         [TestCase(@"{ ""Name"" : ""ControlUsername"", ""Value"" : ""mySecret"" }, { ""Name"" : ""ControlPassword"", ""Value"" : ""mySecret"" }, ")]
@@ -123,6 +132,71 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             cleansedMessage.Should().Contain("shouldkeep1");
             cleansedMessage.Should().Contain("shouldkeep2");
             cleansedMessage.Should().Contain("shouldkeep3");
+        }
+
+        [Test]
+        public void should_clean_unclosed_numeric_model_state_array_without_stalling()
+        {
+            var message = @"{""password"":{""rawValue"":[" + new string('1', 50000);
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().Be(message);
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        }
+
+        [Test]
+        public void should_clean_many_model_state_array_values_in_linear_time()
+        {
+            var array = "[" + string.Join(",", Enumerable.Repeat("\"mySecret\"", 5000)) + "]";
+            var message = @"{""password"":{""rawValue"":" + array + @",""attemptedValue"":" + array + "}}";
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().NotContain("mySecret");
+            cleansedMessage.Should().Contain("(removed)");
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        }
+
+        [Test]
+        public void should_clean_model_state_password_before_url_rules()
+        {
+            var message = @"{""password"":{""rawValue"":""prefix?username=second"",""attemptedValue"":""prefix?username=second"",""errors"":[]},""rememberMe"":{""rawValue"":""bad"",""attemptedValue"":""bad""}}";
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            cleansedMessage.Should().NotContain("prefix");
+            cleansedMessage.Should().NotContain("second");
+            cleansedMessage.Should().Contain("(removed)");
+        }
+
+        [Test]
+        public void should_clean_unclosed_model_state_array_without_stalling()
+        {
+            var message = @"{""password"":{""rawValue"":[" + new string(' ', 50000);
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().Be(message);
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        }
+
+        [Test]
+        public void should_clean_array_model_state_values()
+        {
+            var message = @"{""password"":{""rawValue"":[""firstSecret"",""secondSecret""],""attemptedValue"":[""firstSecret"",""secondSecret""],""errors"":[]}}";
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            cleansedMessage.Should().NotContain("firstSecret");
+            cleansedMessage.Should().NotContain("secondSecret");
+            cleansedMessage.Should().Contain("(removed)");
         }
 
         [TestCase(@"Some message (from 32.2.3.5 user agent)")]

@@ -1,5 +1,7 @@
+using System;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using NzbDrone.Common.Extensions;
 
@@ -9,6 +11,9 @@ namespace NzbDrone.Common.Instrumentation
     {
         private static readonly Regex[] CleansingRules =
         {
+            // Model state of invalid requests (rawValue/attemptedValue of e.g. the login form), including arrays
+            new(@"""[^""]*(username|password|api_?key|token|secret)""\s*:\s*\{(?:\s*""(rawValue|attemptedValue)""\s*:\s*(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|\[(?>\s*)(?:(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false)(?:(?>\s*),(?>\s*)(?:""(?<secret>(?:\\.|[^""\\])+)""|""""|null|-?\d+(?:\.\d+)?|true|false))*(?>\s*))?\s*\])\s*,?)+", RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)),
+
             // Url
             new(@"(?<=\?|&|: |\\u0026)(apikey|(?:access[-_]?)?token|passkey|auth|authkey|user|uid|api|[a-z_]*apikey|account|passwd)=(?<secret>[^&=]+?)(?=[ ""&=]|\\u0026|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
             new(@"(?<=\?|&)[^=]*?(username|password)=(?<secret>[^&=]+?)(?= |&|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
@@ -79,12 +84,34 @@ namespace NzbDrone.Common.Instrumentation
                 message = regex.Replace(message, m =>
                 {
                     var value = m.Value;
-                    foreach (var capture in m.Groups["secret"].Captures.OfType<Capture>().Reverse())
+                    var captures = m.Groups["secret"].Captures.OfType<Capture>().OrderBy(c => c.Index).ToList();
+
+                    if (captures.Count == 0)
                     {
-                        value = value.Replace(capture.Index - m.Index, capture.Length, "(removed)");
+                        return value;
                     }
 
-                    return value;
+                    var builder = new StringBuilder(value.Length + (captures.Count * "(removed)".Length));
+                    var position = 0;
+
+                    foreach (var capture in captures)
+                    {
+                        var start = capture.Index - m.Index;
+                        var end = start + capture.Length;
+
+                        if (start < position)
+                        {
+                            continue;
+                        }
+
+                        builder.Append(value, position, start - position);
+                        builder.Append("(removed)");
+                        position = end;
+                    }
+
+                    builder.Append(value, position, value.Length - position);
+
+                    return builder.ToString();
                 });
             }
 
