@@ -415,6 +415,32 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
         }
 
         [Test]
+        public void should_not_reuse_tracked_state_from_a_different_download_client()
+        {
+            GivenTrackedDownload(1, "shared-id");
+            Subject.Find("shared-id").State = TrackedDownloadState.ImportPending;
+
+            var secondClient = new DownloadClientDefinition { Id = 2, Protocol = DownloadProtocol.Torrent };
+            var secondItem = new DownloadClientItem
+            {
+                Title = "Second Client Movie",
+                DownloadId = "shared-id",
+                DownloadClientInfo = new DownloadClientItemClientInfo
+                {
+                    Protocol = secondClient.Protocol,
+                    Id = secondClient.Id
+                }
+            };
+
+            var tracked = Subject.TrackDownload(secondClient, secondItem);
+
+            tracked.DownloadClient.Should().Be(2);
+            tracked.State.Should().Be(TrackedDownloadState.Downloading);
+            tracked.DownloadItem.Title.Should().Be("Second Client Movie");
+            tracked.HasNotifiedManualInteractionRequired.Should().BeFalse();
+        }
+
+        [Test]
         public void should_stop_tracking_downloads_missing_from_their_download_client()
         {
             GivenTrackedDownload(1, "present");

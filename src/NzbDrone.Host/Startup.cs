@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using DryIoc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -200,14 +199,7 @@ namespace NzbDrone.Host
                     var loggerFactory = context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>();
                     var logger = loggerFactory.CreateLogger(context.ActionDescriptor.DisplayName);
 
-                    try
-                    {
-                        logger.LogError("{Model}", CleanseLogMessage.Cleanse(STJson.ToJson(context.ModelState)));
-                    }
-                    catch (RegexMatchTimeoutException)
-                    {
-                        logger.LogError("Unable to log invalid request model state because cleansing timed out.");
-                    }
+                    logger.LogError("Invalid request model state with {Count} entries.", context.ModelState.Count);
 
                     return builtInFactory(context);
                 };
