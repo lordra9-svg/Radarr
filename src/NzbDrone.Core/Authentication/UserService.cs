@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Cryptography.KeyDerivation;
+using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Extensions;
@@ -32,13 +33,15 @@ namespace NzbDrone.Core.Authentication
         private readonly IAppFolderInfo _appFolderInfo;
         private readonly IDiskProvider _diskProvider;
         private readonly IConfigFileProvider _configFileProvider;
+        private readonly Logger _logger;
 
-        public UserService(IUserRepository repo, IAppFolderInfo appFolderInfo, IDiskProvider diskProvider, IConfigFileProvider configFileProvider)
+        public UserService(IUserRepository repo, IAppFolderInfo appFolderInfo, IDiskProvider diskProvider, IConfigFileProvider configFileProvider, Logger logger)
         {
             _repo = repo;
             _appFolderInfo = appFolderInfo;
             _diskProvider = diskProvider;
             _configFileProvider = configFileProvider;
+            _logger = logger;
         }
 
         public User Add(string username, string password)
@@ -155,8 +158,16 @@ namespace NzbDrone.Core.Authentication
 
             SetUserHashedPassword(user, password);
 
-            if (_repo.UpdateIfUnchanged(user, expectedPassword, expectedSalt, expectedIterations))
+            try
             {
+                if (_repo.UpdateIfUnchanged(user, expectedPassword, expectedSalt, expectedIterations))
+                {
+                    return user;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Unable to upgrade password hash for user {0}; signing in with existing credentials", user.Username);
                 return user;
             }
 

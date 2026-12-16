@@ -135,6 +135,19 @@ namespace NzbDrone.Common.Test.InstrumentationTests
         }
 
         [Test]
+        public void should_clean_unclosed_numeric_model_state_array_without_stalling()
+        {
+            var message = @"{""password"":{""rawValue"":[" + new string('1', 50000);
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().Be(message);
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        }
+
+        [Test]
         public void should_clean_many_model_state_array_values_in_linear_time()
         {
             var array = "[" + string.Join(",", Enumerable.Repeat("\"mySecret\"", 5000)) + "]";

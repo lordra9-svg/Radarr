@@ -139,7 +139,9 @@ namespace Radarr.Api.V3.Config
 
             if (resource.Password == PrivateValue)
             {
-                return user != null && string.IsNullOrWhiteSpace(resource.PasswordConfirmation);
+                return user != null &&
+                       string.IsNullOrWhiteSpace(resource.PasswordConfirmation) &&
+                       string.Equals(user.Username, resource.Username?.Trim(), StringComparison.OrdinalIgnoreCase);
             }
 
             if (resource.Password == resource.PasswordConfirmation)
