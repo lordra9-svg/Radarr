@@ -173,16 +173,29 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
         }
 
         [Test]
+        public void should_mark_mount_lookup_incomplete_when_proc_mounts_are_unavailable()
+        {
+            Mocker.GetMock<IProcMountProvider>()
+                .Setup(v => v.GetMounts())
+                .Returns(new List<IMount>());
+
+            var result = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)" });
+
+            result.IsComplete.Should().BeFalse();
+        }
+
+        [Test]
         public void should_get_mounts_once_for_all_paths()
         {
             GivenMounts("/mnt/movies1", "/mnt/movies2");
 
             var mounts = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)", "/mnt/movies2/Movie (2025)", "/mnt/movies1/Other Movie (2025)" });
 
-            mounts.Keys.Should().Equal("/mnt/movies1/Movie (2025)", "/mnt/movies2/Movie (2025)", "/mnt/movies1/Other Movie (2025)");
-            mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
-            mounts["/mnt/movies2/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
-            mounts["/mnt/movies1/Other Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
+            mounts.Mounts.Keys.Should().Equal("/mnt/movies1/Movie (2025)", "/mnt/movies2/Movie (2025)", "/mnt/movies1/Other Movie (2025)");
+            mounts.Mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
+            mounts.Mounts["/mnt/movies2/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
+            mounts.Mounts["/mnt/movies1/Other Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
+            mounts.IsComplete.Should().BeTrue();
 
             Mocker.GetMock<IProcMountProvider>()
                 .Verify(v => v.GetMounts(), Times.Once());
@@ -193,7 +206,7 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
         {
             GivenMounts("/mnt/movies1");
 
-            Subject.GetMountsForPaths(new HashSet<string>()).Should().BeEmpty();
+            Subject.GetMountsForPaths(new HashSet<string>()).Mounts.Should().BeEmpty();
 
             Mocker.GetMock<IProcMountProvider>()
                 .Verify(v => v.GetMounts(), Times.Never());
@@ -210,8 +223,8 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
 
             var mounts = Subject.GetMountsForPaths(new HashSet<string> { "/mnt/movies1/Movie (2025)", "/mnt/movies1/Linked Movie (2025)" });
 
-            mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
-            mounts["/mnt/movies1/Linked Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
+            mounts.Mounts["/mnt/movies1/Movie (2025)"].RootDirectory.Should().Be("/mnt/movies1");
+            mounts.Mounts["/mnt/movies1/Linked Movie (2025)"].RootDirectory.Should().Be("/mnt/movies2");
         }
 
         [TestCase("/snap/blaat")]
@@ -223,8 +236,8 @@ namespace NzbDrone.Mono.Test.DiskProviderTests
             var path = Path.Combine(rootDir, "dir/somefile.mkv");
             var mounts = Subject.GetMountsForPaths(new HashSet<string> { path });
 
-            mounts[path].Should().NotBeNull();
-            mounts[path].RootDirectory.Should().Be(rootDir);
+            mounts.Mounts[path].Should().NotBeNull();
+            mounts.Mounts[path].RootDirectory.Should().Be(rootDir);
         }
 
         [Test]

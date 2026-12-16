@@ -499,8 +499,15 @@ namespace NzbDrone.Common.Disk
             return GetAllMounts().Where(d => !IsSpecialMount(d)).ToList();
         }
 
-        protected virtual List<IMount> GetAllMounts()
+        protected List<IMount> GetAllMounts()
         {
+            return GetAllMounts(out _);
+        }
+
+        protected virtual List<IMount> GetAllMounts(out bool isComplete)
+        {
+            isComplete = true;
+
             return GetDriveInfoMounts().Where(d => d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Network || d.DriveType == DriveType.Removable)
                                        .Select(d => new DriveInfoMount(d))
                                        .Cast<IMount>()
@@ -517,12 +524,26 @@ namespace NzbDrone.Common.Disk
             return GetMountInternal(path, new Lazy<List<IMount>>(GetAllMounts));
         }
 
-        public Dictionary<string, IMount> GetMountsForPaths(HashSet<string> paths)
+        public MountLookupResult GetMountsForPaths(HashSet<string> paths)
         {
             // Getting the mounts is slow, so get them once for all the paths, and only when a path needs them
-            var mounts = new Lazy<List<IMount>>(GetAllMounts);
+            var isComplete = true;
+            var mounts = new Lazy<List<IMount>>(() =>
+            {
+                try
+                {
+                    return GetAllMounts(out isComplete);
+                }
+                catch
+                {
+                    isComplete = false;
+                    throw;
+                }
+            });
 
-            return paths.ToDictionary(p => p, p => GetMountInternal(p, mounts));
+            var resolved = paths.ToDictionary(p => p, p => GetMountInternal(p, mounts));
+
+            return new MountLookupResult(resolved, isComplete);
         }
 
         protected virtual IMount GetMountInternal(string path, Lazy<List<IMount>> allMounts)

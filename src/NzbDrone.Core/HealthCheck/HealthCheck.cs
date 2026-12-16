@@ -14,6 +14,7 @@ namespace NzbDrone.Core.HealthCheck
         public HealthCheckReason Reason { get; set; }
         public string Message { get; set; }
         public HttpUri WikiUrl { get; set; }
+        public bool Inconclusive { get; set; }
 
         public HealthCheck()
         {

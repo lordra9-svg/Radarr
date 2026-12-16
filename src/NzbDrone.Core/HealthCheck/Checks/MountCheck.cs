@@ -20,7 +20,8 @@ namespace NzbDrone.Core.HealthCheck.Checks
         public override HealthCheck Check()
         {
             // Due to possible symlinks and junctions, we get mounts based on movie path so internals can handle mount resolution.
-            var mounts = _diskProvider.GetMountsForPaths(_movieService.AllMoviePaths().Values.ToHashSet())
+            var mountLookup = _diskProvider.GetMountsForPaths(_movieService.AllMoviePaths().Values.ToHashSet());
+            var mounts = mountLookup.Mounts
                 .Where(m => m.Value is { MountOptions.IsReadOnly: true })
                 .DistinctBy(m => m.Value.RootDirectory)
                 .ToList();
@@ -32,6 +33,11 @@ namespace NzbDrone.Core.HealthCheck.Checks
                     HealthCheckReason.MountMovies,
                     $"{_localizationService.GetLocalizedString("MountMovieHealthCheckMessage")}{string.Join(", ", mounts.Select(m => $"{m.Value.Name} ({m.Key})"))}",
                     "#movies-mount-ro");
+            }
+
+            if (!mountLookup.IsComplete)
+            {
+                return new HealthCheck(GetType()) { Inconclusive = true };
             }
 
             return new HealthCheck(GetType());

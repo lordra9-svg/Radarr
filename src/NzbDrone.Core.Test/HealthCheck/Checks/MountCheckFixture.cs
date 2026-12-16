@@ -4,6 +4,7 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.HealthCheck;
 using NzbDrone.Core.HealthCheck.Checks;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Movies;
@@ -52,13 +53,23 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
 
         private void GivenMovies(params (string Path, IMount Mount)[] movies)
         {
+            GivenMounts(true, movies);
+        }
+
+        private void GivenIncompleteMounts(params (string Path, IMount Mount)[] movies)
+        {
+            GivenMounts(false, movies);
+        }
+
+        private void GivenMounts(bool isComplete, (string Path, IMount Mount)[] movies)
+        {
             Mocker.GetMock<IMovieService>()
                   .Setup(s => s.AllMoviePaths())
                   .Returns(movies.Select((m, i) => (Id: i + 1, m.Path)).ToDictionary(m => m.Id, m => m.Path));
 
             Mocker.GetMock<IDiskProvider>()
                   .Setup(s => s.GetMountsForPaths(It.IsAny<HashSet<string>>()))
-                  .Returns(movies.ToDictionary(m => m.Path, m => m.Mount));
+                  .Returns(new MountLookupResult(movies.ToDictionary(m => m.Path, m => m.Mount), isComplete));
         }
 
         [Test]
@@ -108,6 +119,17 @@ namespace NzbDrone.Core.Test.HealthCheck.Checks
 
             result.ShouldBeError($"read-only: /dev/sdb1 ({_readOnlyMoviePath})");
             result.Message.Should().NotContain(_otherReadOnlyMoviePath);
+        }
+
+        [Test]
+        public void should_be_inconclusive_when_mount_inventory_is_incomplete()
+        {
+            GivenIncompleteMounts((_moviePath, null));
+
+            var result = Subject.Check();
+
+            result.Type.Should().Be(HealthCheckResult.Ok);
+            result.Inconclusive.Should().BeTrue();
         }
 
         [Test]

@@ -162,13 +162,16 @@ namespace NzbDrone.Mono.Disk
             }
         }
 
-        protected override List<IMount> GetAllMounts()
+        protected override List<IMount> GetAllMounts(out bool isComplete)
         {
             var mounts = new List<IMount>();
+            isComplete = false;
 
             try
             {
-                mounts.AddRange(_procMountProvider.GetMounts());
+                var procMounts = _procMountProvider.GetMounts();
+                mounts.AddRange(procMounts);
+                isComplete = procMounts.Any();
             }
             catch (Exception e)
             {
