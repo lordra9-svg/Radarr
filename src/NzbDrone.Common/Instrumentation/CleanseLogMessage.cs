@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using NzbDrone.Common.Extensions;
 
@@ -82,12 +83,34 @@ namespace NzbDrone.Common.Instrumentation
                 message = regex.Replace(message, m =>
                 {
                     var value = m.Value;
-                    foreach (var capture in m.Groups["secret"].Captures.OfType<Capture>().Reverse())
+                    var captures = m.Groups["secret"].Captures.OfType<Capture>().OrderBy(c => c.Index).ToList();
+
+                    if (captures.Count == 0)
                     {
-                        value = value.Replace(capture.Index - m.Index, capture.Length, "(removed)");
+                        return value;
                     }
 
-                    return value;
+                    var builder = new StringBuilder(value.Length + (captures.Count * "(removed)".Length));
+                    var position = 0;
+
+                    foreach (var capture in captures)
+                    {
+                        var start = capture.Index - m.Index;
+                        var end = start + capture.Length;
+
+                        if (start < position)
+                        {
+                            continue;
+                        }
+
+                        builder.Append(value, position, start - position);
+                        builder.Append("(removed)");
+                        position = end;
+                    }
+
+                    builder.Append(value, position, value.Length - position);
+
+                    return builder.ToString();
                 });
             }
 

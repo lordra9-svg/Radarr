@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Instrumentation;
@@ -131,6 +132,21 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             cleansedMessage.Should().Contain("shouldkeep1");
             cleansedMessage.Should().Contain("shouldkeep2");
             cleansedMessage.Should().Contain("shouldkeep3");
+        }
+
+        [Test]
+        public void should_clean_many_model_state_array_values_in_linear_time()
+        {
+            var array = "[" + string.Join(",", Enumerable.Repeat("\"mySecret\"", 5000)) + "]";
+            var message = @"{""password"":{""rawValue"":" + array + @",""attemptedValue"":" + array + "}}";
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().NotContain("mySecret");
+            cleansedMessage.Should().Contain("(removed)");
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
         }
 
         [Test]
