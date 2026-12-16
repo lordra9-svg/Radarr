@@ -96,7 +96,18 @@ namespace NzbDrone.Core.Download.TrackedDownloads
         {
             var existingItem = Find(downloadItem.DownloadId);
 
-            if (existingItem != null && existingItem.DownloadClient == downloadClient.Id && existingItem.State != TrackedDownloadState.Downloading)
+            if (existingItem != null && existingItem.DownloadClient != downloadClient.Id)
+            {
+                _logger.Warn(
+                    "Ignoring download '{0}' from client {1}: the ID is already tracked by client {2}",
+                    downloadItem.Title,
+                    downloadClient.Name,
+                    existingItem.DownloadItem?.DownloadClientInfo?.Name);
+
+                return null;
+            }
+
+            if (existingItem != null && existingItem.State != TrackedDownloadState.Downloading)
             {
                 LogItemChange(existingItem, existingItem.DownloadItem, downloadItem);
 
@@ -112,12 +123,12 @@ namespace NzbDrone.Core.Download.TrackedDownloads
                 DownloadItem = downloadItem,
                 Protocol = downloadClient.Protocol,
                 IsTrackable = true,
-                HasNotifiedManualInteractionRequired = existingItem != null && existingItem.DownloadClient == downloadClient.Id && existingItem.HasNotifiedManualInteractionRequired
+                HasNotifiedManualInteractionRequired = existingItem?.HasNotifiedManualInteractionRequired ?? false
             };
 
             try
             {
-                var downloadHistory = _downloadHistoryService.GetLatestDownloadHistoryItem(downloadItem.DownloadId);
+                var downloadHistory = _downloadHistoryService.GetLatestDownloadHistoryItem(downloadItem.DownloadId, downloadClient.Id);
 
                 if (downloadHistory != null)
                 {

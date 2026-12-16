@@ -302,11 +302,12 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
                 .Returns([]);
 
             Mocker.GetMock<IDownloadHistoryService>()
-                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238")))
+                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238"), It.IsAny<int>()))
                 .Returns(new DownloadHistory
                 {
                     MovieId = 5,
                     EventType = DownloadHistoryEventType.DownloadImported,
+                    DownloadClientId = 1,
                 });
 
             var remoteMovie = new RemoteMovie
@@ -347,11 +348,12 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
             Subject.Handle(new MovieGrabbedEvent(remoteMovie) { DownloadId = "35238" });
 
             Mocker.GetMock<IDownloadHistoryService>()
-                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238")))
+                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238"), It.IsAny<int>()))
                 .Returns(new DownloadHistory
                 {
                     MovieId = 5,
                     EventType = DownloadHistoryEventType.DownloadGrabbed,
+                    DownloadClientId = 1,
                 });
 
             var regrabbed = Subject.TrackDownload(client, item);
@@ -366,11 +368,12 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
                 .Returns([]);
 
             Mocker.GetMock<IDownloadHistoryService>()
-                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238")))
+                .Setup(s => s.GetLatestDownloadHistoryItem(It.Is<string>(sr => sr == "35238"), It.IsAny<int>()))
                 .Returns(new DownloadHistory
                 {
                     MovieId = 5,
                     EventType = DownloadHistoryEventType.DownloadImported,
+                    DownloadClientId = 1,
                 });
 
             var remoteMovie = new RemoteMovie
@@ -415,12 +418,14 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
         }
 
         [Test]
-        public void should_not_reuse_tracked_state_from_a_different_download_client()
+        public void should_ignore_a_duplicate_download_id_from_a_different_download_client()
         {
             GivenTrackedDownload(1, "shared-id");
-            Subject.Find("shared-id").State = TrackedDownloadState.ImportPending;
+            var existing = Subject.Find("shared-id");
+            existing.State = TrackedDownloadState.ImportPending;
+            existing.HasNotifiedManualInteractionRequired = true;
 
-            var secondClient = new DownloadClientDefinition { Id = 2, Protocol = DownloadProtocol.Torrent };
+            var secondClient = new DownloadClientDefinition { Id = 2, Protocol = DownloadProtocol.Torrent, Name = "Second" };
             var secondItem = new DownloadClientItem
             {
                 Title = "Second Client Movie",
@@ -428,16 +433,19 @@ namespace NzbDrone.Core.Test.Download.TrackedDownloads
                 DownloadClientInfo = new DownloadClientItemClientInfo
                 {
                     Protocol = secondClient.Protocol,
-                    Id = secondClient.Id
+                    Id = secondClient.Id,
+                    Name = secondClient.Name
                 }
             };
 
             var tracked = Subject.TrackDownload(secondClient, secondItem);
 
-            tracked.DownloadClient.Should().Be(2);
-            tracked.State.Should().Be(TrackedDownloadState.Downloading);
-            tracked.DownloadItem.Title.Should().Be("Second Client Movie");
-            tracked.HasNotifiedManualInteractionRequired.Should().BeFalse();
+            tracked.Should().BeNull();
+            Subject.GetTrackedDownloads().Should().ContainSingle();
+            var retained = Subject.Find("shared-id");
+            retained.DownloadClient.Should().Be(1);
+            retained.State.Should().Be(TrackedDownloadState.ImportPending);
+            retained.HasNotifiedManualInteractionRequired.Should().BeTrue();
         }
 
         [Test]

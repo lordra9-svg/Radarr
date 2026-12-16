@@ -11,7 +11,7 @@ namespace NzbDrone.Core.Download.History
     public interface IDownloadHistoryService
     {
         bool DownloadAlreadyImported(string downloadId);
-        DownloadHistory GetLatestDownloadHistoryItem(string downloadId);
+        DownloadHistory GetLatestDownloadHistoryItem(string downloadId, int downloadClientId);
         DownloadHistory GetLatestGrab(string downloadId);
     }
 
@@ -54,9 +54,10 @@ namespace NzbDrone.Core.Download.History
             return false;
         }
 
-        public DownloadHistory GetLatestDownloadHistoryItem(string downloadId)
+        public DownloadHistory GetLatestDownloadHistoryItem(string downloadId, int downloadClientId)
         {
-            var events = _repository.FindByDownloadId(downloadId);
+            var events = _repository.FindByDownloadId(downloadId)
+                                     .Where(e => e.DownloadClientId == downloadClientId);
 
             // Events are ordered by date descending. We'll return the most recent expected event.
             foreach (var e in events)
