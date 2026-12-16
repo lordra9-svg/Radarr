@@ -87,9 +87,16 @@ namespace NzbDrone.Core.Authentication
                 return null;
             }
 
-            user.Username = username.ToLowerInvariant();
+            var normalizedUsername = username.ToLowerInvariant();
 
-            return Update(user);
+            if (!_repo.UpdateUsername(user.Id, normalizedUsername))
+            {
+                return _repo.FindUser(user.Username) ?? user;
+            }
+
+            user.Username = normalizedUsername;
+
+            return user;
         }
 
         public User FindUser()

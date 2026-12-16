@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Common.Instrumentation;
@@ -129,6 +131,19 @@ namespace NzbDrone.Common.Test.InstrumentationTests
             cleansedMessage.Should().Contain("shouldkeep1");
             cleansedMessage.Should().Contain("shouldkeep2");
             cleansedMessage.Should().Contain("shouldkeep3");
+        }
+
+        [Test]
+        public void should_clean_unclosed_model_state_array_without_stalling()
+        {
+            var message = @"{""password"":{""rawValue"":[" + new string(' ', 50000);
+            var stopwatch = Stopwatch.StartNew();
+
+            var cleansedMessage = CleanseLogMessage.Cleanse(message);
+
+            stopwatch.Stop();
+            cleansedMessage.Should().Be(message);
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
         }
 
         [Test]

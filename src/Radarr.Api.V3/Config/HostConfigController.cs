@@ -137,9 +137,9 @@ namespace Radarr.Api.V3.Config
         {
             var user = _userService.FindUser();
 
-            if (user != null && resource.Password == PrivateValue && string.IsNullOrWhiteSpace(resource.PasswordConfirmation))
+            if (resource.Password == PrivateValue)
             {
-                return true;
+                return user != null && string.IsNullOrWhiteSpace(resource.PasswordConfirmation);
             }
 
             if (resource.Password == resource.PasswordConfirmation)
@@ -198,13 +198,17 @@ namespace Radarr.Api.V3.Config
 
             if (resource.Username.IsNotNullOrWhiteSpace())
             {
-                if (resource.Password == PrivateValue || string.IsNullOrWhiteSpace(resource.Password))
+                if (resource.Password == PrivateValue && string.IsNullOrWhiteSpace(resource.PasswordConfirmation))
                 {
                     _userService.UpdateUsername(resource.Username);
                 }
-                else
+                else if (resource.Password.IsNotNullOrWhiteSpace())
                 {
                     _userService.Upsert(resource.Username, resource.Password);
+                }
+                else
+                {
+                    _userService.UpdateUsername(resource.Username);
                 }
             }
 
